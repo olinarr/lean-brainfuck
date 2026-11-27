@@ -1,0 +1,6 @@
+name = "brainfuck"
+defaultTargets = ["Brainfuck"]
+
+[[lean_lib]]
+name = "Brainfuck"
+roots = ["Syntax", "Semantics", "Theorems"]
