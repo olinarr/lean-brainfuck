@@ -5,7 +5,7 @@ import Bytecode.Semantics
 open Brainfuck renaming Program → BFProgram
 open Bytecode renaming Program → BCProgram
 
--- conventions: x0 is always 0, x1 is the tape pointer, x2 is where I do maths
+-- conventions: x0 is always 0, x1 is the tape pointer
 
 def compile (bf : BFProgram) : BCProgram :=
   match bf with 

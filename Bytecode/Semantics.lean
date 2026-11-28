@@ -9,6 +9,8 @@ structure State where
   counter : Word := 0
   stdout : List Byte := []
 
+-- Note: We assume that the tape pointer is initialised at 0. We can keep this as an assumption,
+-- or add some RISC-V instructions to do this at the beginning of each compiled program.
 def initialState : State := {}
 
 def State.readRegister (s : State) (r : Register) : Word :=
