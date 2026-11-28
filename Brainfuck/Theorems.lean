@@ -1,4 +1,4 @@
-import Semantics
+import Brainfuck.Semantics
 
 namespace Brainfuck
 

@@ -3,4 +3,4 @@ defaultTargets = ["Brainfuck"]
 
 [[lean_lib]]
 name = "Brainfuck"
-roots = ["Syntax", "Semantics", "Theorems"]
+globs = ["Brainfuck.+", "Bytecode.+", "Compiler"]

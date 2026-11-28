@@ -1,31 +1,15 @@
-import Std
-
-/-!
-A decoded subset of RV64I for the Brainfuck compiler. The program occupies four bytes
-per instruction starting at address zero. Stores update a separate data memory, where
-every byte address is readable and writable.
--/
+import Bytecode.Syntax
 
 namespace Bytecode
 
-abbrev UInt12 := BitVec 12
-abbrev Register := Fin 32
-abbrev Word := BitVec 64
-abbrev Byte := BitVec 8
-
-inductive Command where
-  | addi (rd rs1 : Register) (imm : UInt12)
-  | lbu (rd rs1 : Register) (offset : UInt12)
-  | sb (rs2 rs1 : Register) (offset : UInt12)
-  | beq (rs1 rs2 : Register) (offset : UInt12)
-
-abbrev Program := List Command
-
 structure State where
   -- Slot i holds x(i + 1). Reads of x0 return zero and writes to x0 are discarded.
-  registers : Fin 31 → Word
-  memory : Word → Byte
-  counter : Word
+  registers : Fin 31 → Word := fun _ => 0
+  memory : Word → Byte := fun _ => 0
+  counter : Word := 0
+  stdout : List Byte := []
+
+def initialState : State := {}
 
 def State.readRegister (s : State) (r : Register) : Word :=
   if h : r = 0 then 0 else s.registers (r.pred h)
@@ -62,6 +46,10 @@ def State.beq (rs1 rs2 : Register) (offset : UInt12) (s : State) : Option State 
   else
     some s.increaseCounter
 
+-- CUSTOM: NOT RISC-V. Needs proper implementation! TODO!
+def State.out (rs : Register) (s : State) : State :=
+  {s with stdout := s.stdout ++ [s.memory (s.readRegister rs)]}.increaseCounter
+
 def fetch (p : Program) (s : State) : Option Command :=
   if s.counter % 4 = 0 then
     p[s.counter.toNat / 4]?
@@ -82,6 +70,9 @@ inductive Step : Program → State → State → Prop where
       fetch p s = some (.beq rs1 rs2 offset) →
       State.beq rs1 rs2 offset s = some t →
       Step p s t
+  | out :
+      fetch p s = some (.out rs) →
+      Step p s (State.out rs s)
 
 /-- Finite execution between any two program points, including zero steps. -/
 inductive Eval : Program → State → State → Prop where

@@ -1,4 +1,4 @@
-import Syntax
+import Brainfuck.Syntax
 
 namespace Brainfuck
 
