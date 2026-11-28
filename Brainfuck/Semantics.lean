@@ -30,7 +30,7 @@ def State.right (state : State) : State :=
   { state with pointer := state.pointer + 1}
 
 -- Currently, read on empty input just preserves state: Maybe should have errors?
-def State.input (state : State) : State :=
+def State.in (state : State) : State :=
   match state.stdin with
   | []           => state
   | head :: rest => {
@@ -39,7 +39,7 @@ def State.input (state : State) : State :=
       stdin := rest
     }
 
-def State.output (state : State) : State :=
+def State.out (state : State) : State :=
   {state with stdout := state.stdout ++ [State.read state]}
 
 -- Eval p s t describes a finite execution of p from state s to state t.
@@ -49,8 +49,8 @@ inductive Eval : Program → State → State → Prop where
   | dec  {s : State} : Eval Program.dec  s (State.dec s)
   | left {s : State} : Eval Program.left s (State.left s)
   | right {s : State} : Eval Program.right s (State.right s)
-  | input {s : State} : Eval Program.input s (State.input s)
-  | output {s : State} : Eval Program.output s (State.output s)
+  | «in» {s : State} : Eval Program.in s (State.in s)
+  | out {s : State} : Eval Program.out s (State.out s)
   | seq {p q : Program} {r s t : State} : Eval p s r → Eval q r t → Eval (Program.seq p q) s t
   | loopExit {p : Program} {s : State} : State.read s = 0 → Eval (Program.loop p) s s
   | loopEnter {p : Program} {r s t : State} :

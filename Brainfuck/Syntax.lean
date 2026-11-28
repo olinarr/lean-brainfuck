@@ -7,11 +7,12 @@ inductive Program where
   | dec
   | left
   | right
-  | input
-  | output
+  | «in» -- in is a keyword, so we need to declare it as such
+  | out
   | seq (p q : Program)
   | loop (p : Program)
   | nop 
+  deriving Repr -- makes it printable
 
 -- Starting after an opening bracket, split the loop body from the following commands.
 def eatLoop (list : List Char) (depth : Nat) (sofar : List Char) : Option (List Char × List Char) :=
@@ -30,8 +31,8 @@ def parseCommand (command : Char) : Option Program :=
   | '-' => some Program.dec
   | '<' => some Program.left
   | '>' => some Program.right
-  | ',' => some Program.input
-  | '.' => some Program.output
+  | ',' => some Program.in
+  | '.' => some Program.out
   | _   => none
 
 -- A successful scan consumes one closing bracket in addition to the loop body.

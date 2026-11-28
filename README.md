@@ -37,6 +37,7 @@ lake build
 
 - [ ] Choose a RISC-V execution environment and implement byte input and output for `,` and `.`, replacing the custom `out` instruction.
 - [ ] Implement the compiler from Brainfuck syntax trees to bytecode.
+- [ ] Check that generated loop branches fit the signed 12-bit RISC-V branch displacement, and report when they do not.
 - [ ] Prove that successfully compiled programs preserve termination and produce the same output as their Brainfuck source under the stated tape bounds.
 
 ## Authorship

@@ -19,6 +19,7 @@ inductive Command where
   | sb (rs2 rs1 : Register) (offset : UInt12)
   | beq (rs1 rs2 : Register) (offset : UInt12)
   | out (rs : Register) -- custom output command; just for toying around. Not RISC-V. Needs fixing.
+  deriving Repr -- makes it printable
 
 abbrev Program := List Command
 

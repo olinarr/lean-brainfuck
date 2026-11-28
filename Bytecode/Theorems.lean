@@ -14,8 +14,8 @@ def sameOutput (p : Program) (bf : Brainfuck.Program) : Prop :=
 
 theorem dotMatchesOutZero :
     ∃ bf, Brainfuck.parse "." = some bf ∧ sameOutput [.out 0] bf := by
-  refine ⟨.output, by cbv, Brainfuck.initialState.output, State.out 0 initialState,
-    ?_, .output, rfl⟩
+  refine ⟨.out, by cbv, Brainfuck.initialState.out, State.out 0 initialState,
+    ?_, .out, rfl⟩
   refine ⟨⟨.step (.out rfl) .noStep, ?_⟩, rfl⟩
   have atExit : fetch [.out 0] (State.out 0 initialState) = none := rfl
   rintro ⟨_, next⟩
