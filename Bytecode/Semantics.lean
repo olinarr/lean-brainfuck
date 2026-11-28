@@ -48,9 +48,14 @@ def State.beq (rs1 rs2 : Register) (offset : UInt12) (s : State) : Option State 
   else
     some s.increaseCounter
 
--- CUSTOM: NOT RISC-V. Needs proper implementation! TODO!
-def State.out (rs : Register) (s : State) : State :=
-  {s with stdout := s.stdout ++ [s.memory (s.readRegister rs)]}.increaseCounter
+-- Linux RISC-V syscall convention for write:
+-- x17 = 64 (write), x10 = 1 (stdout),
+-- x11 = buffer address, x12 = 1 (number of bytes).
+-- On success, x10 contains the number of bytes written.
+def State.writeByte (s : State) : State :=
+  let byte := s.memory (s.readRegister 11)
+  let t := { s with stdout := s.stdout ++ [byte] }
+  (t.writeRegister 10 1).increaseCounter
 
 def fetch (p : Program) (s : State) : Option Command :=
   if s.counter % 4 = 0 then
@@ -72,9 +77,13 @@ inductive Step : Program → State → State → Prop where
       fetch p s = some (.beq rs1 rs2 offset) →
       State.beq rs1 rs2 offset s = some t →
       Step p s t
-  | out :
-      fetch p s = some (.out rs) →
-      Step p s (State.out rs s)
+  -- only one specific ecall is modelled -- otherwise, fails.
+  | ecallWrite :
+      fetch p s = some .ecall →
+      s.readRegister 17 = 64 →
+      s.readRegister 10 = 1 →
+      s.readRegister 12 = 1 →
+      Step p s s.writeByte
 
 /-- Finite execution between any two program points, including zero steps. -/
 inductive Eval : Program → State → State → Prop where

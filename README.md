@@ -18,9 +18,9 @@ lake build
 
 ## Compiler
 
-[Bytecode/Syntax.lean](Bytecode/Syntax.lean) defines four decoded RV64I instructions (`addi`, `lbu`, `sb`, and `beq`) and a custom `out` instruction. [Bytecode/Semantics.lean](Bytecode/Semantics.lean) defines their execution rules. The custom instruction appends one byte from memory to the output list.
+[Bytecode/Syntax.lean](Bytecode/Syntax.lean) defines four decoded RV64I instructions (`addi`, `lbu`, `sb`, and `beq`) and a simplified `ecall` instruction to write on the standard output. [Bytecode/Semantics.lean](Bytecode/Semantics.lean) defines their execution rules.
 
-[Bytecode/Theorems.lean](Bytecode/Theorems.lean) compares Brainfuck and bytecode output. It proves that, from their respective initial states, Brainfuck `.` and bytecode `out x0` both terminate and emit a single zero byte.
+[Bytecode/Theorems.lean](Bytecode/Theorems.lean) will contain some theorems about the bytecode. For now, it only includes a toy example: it proves that, from their respective initial states, Brainfuck `.` and bytecode `out x0` both terminate and emit a single zero byte.
 
 [Compiler.lean](Compiler.lean) is a work in progress. The goal is to translate Brainfuck programs into bytecode and prove that the translation preserves their behavior.
 
@@ -36,11 +36,11 @@ lake build
 ## TODO
 
 - [ ] Write down the modelling choices, assumptions and trust boundaries.
-- [ ] Choose a RISC-V execution environment and implement byte input and output for `,` and `.`, replacing the custom `out` instruction.
-- [ ] Implement the compiler from Brainfuck syntax trees to bytecode.
+- [.] Choose a RISC-V execution environment and implement byte input and output for `,` and `.`, replacing the custom `out` instruction.
+- [.] Implement the compiler from Brainfuck syntax trees to bytecode.
 - [ ] Check that generated loop branches fit the signed 12-bit RISC-V branch displacement, and report when they do not.
 - [ ] Prove that successfully compiled programs preserve termination and produce the same output as their Brainfuck source under the stated tape bounds.
 
 ## Authorship
 
-I wrote the parser and execution semantics and formulated the theorem statements. I also wrote the bytecode semantics. Codex wrote the proof scripts and assisted with other minor implementation details, which I carefully reviewed.
+I wrote most of the code myself, with occasional guidance from Codex. For the theorems, I formulated the statements independently and asked Codex to develop the corresponding proofs. The Brainfuck formalization and compiler implementation were written almost entirely by hand, with minimal AI assistance for guidance and debugging. I relied more heavily on Codex for the RISC-V formalisation, primarily to understand the intended semantics of the instruction set and double-check the correctness of my implementation. I take responsibility for the code myself.
