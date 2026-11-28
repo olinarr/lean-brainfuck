@@ -16,6 +16,12 @@ lake build
 
 `Brainfuck.Eval p s t` means that program `p` can finish in state `t` when started in state `s`. Each proof of this relation describes a finite execution.
 
+## Compiler
+
+[Bytecode.lean](Bytecode.lean) defines the compiler target, a subset of RV64I with four decoded instructions: `addi`, `lbu`, `sb`, and `beq`. Its execution rules describe how each instruction updates the registers, byte-addressed memory, and program counter. You can check this file with `lake env lean Bytecode.lean`.
+
+`Compiler.lean` is a work in progress. The goal is to compile Brainfuck programs without I/O to this instruction set and prove that the translation preserves their behavior.
+
 ## What the proofs say
 
 | Program | Result proved in [Theorems.lean](Theorems.lean) |
@@ -27,4 +33,4 @@ lake build
 
 ## Authorship
 
-I wrote the parser and execution semantics and formulated the theorem statements. Codex wrote the proof scripts and assisted with minor implementation details.
+I wrote the parser and execution semantics and formulated the theorem statements. I also wrote the bytecode semantics. Codex wrote the proof scripts and assisted with other minor implementation details, which were the carefully reviewed.
