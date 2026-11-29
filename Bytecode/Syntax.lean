@@ -18,7 +18,7 @@ inductive Command where
   | lbu (rd rs1 : Register) (offset : UInt12)
   | sb (rs2 rs1 : Register) (offset : UInt12)
   | beq (rs1 rs2 : Register) (offset : UInt12)
-  | ecall -- only printing supported; assumes that registers 17, 10 and 12 are 64, 1 and 1 respectively. 64 is the system call, 1 is the std output, and 1 says "one byte".
+  | ecall -- Models one-byte Linux reads from stdin and writes to stdout.
   deriving Repr -- makes it printable
 
 abbrev Program := List Command

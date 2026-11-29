@@ -6,7 +6,7 @@ open Brainfuck renaming Program → BFProgram
 open Bytecode renaming Program → BCProgram
 
 -- conventions: x0 is always 0, x1 is the tape pointer
--- x11, x10, x12, x17 are used by ecall
+-- x10, x11, x12, x17 are used by ecall for I/O
 
 def compile (bf : BFProgram) : BCProgram :=
   match bf with 
@@ -21,7 +21,13 @@ def compile (bf : BFProgram) : BCProgram :=
       .addi 17 0 64, -- Linux write syscall
       .ecall
     ]
-  | .in => [] -- to implement
+  | .in => [
+      .addi 11 1 0,  -- Buffer address (tape pointer)
+      .addi 10 0 0,  -- File descriptor (stdin)
+      .addi 12 0 1,  -- Number of bytes (1)
+      .addi 17 0 63, -- Linux read syscall
+      .ecall
+    ] 
   | .seq a b => compile a ++ compile b
   | .loop a =>
     let body := compile a

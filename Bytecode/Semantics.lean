@@ -8,6 +8,7 @@ structure State where
   memory : Word → Byte := fun _ => 0
   counter : Word := 0
   stdout : List Byte := []
+  stdin : List Byte := []
 
 -- Note: We assume that the tape pointer is initialised at 0. We can keep this as an assumption,
 -- or add some RISC-V instructions to do this at the beginning of each compiled program.
@@ -57,6 +58,21 @@ def State.writeByte (s : State) : State :=
   let t := { s with stdout := s.stdout ++ [byte] }
   (t.writeRegister 10 1).increaseCounter
 
+-- Linux RISC-V syscall convention for read:
+-- x17 = 63 (read), x10 = 0 (stdin),
+-- x11 = buffer address, x12 = 1 (number of bytes).
+-- x10 returns 1 on success or 0 on EOF.
+def State.readByte (s : State) : State :=
+  match s.stdin with
+  | [] =>
+      (s.writeRegister 10 0).increaseCounter -- Empty stdin represents EOF and leaves the buffer untouched.
+  | b :: bs =>
+      let t := { s with
+        memory := fun i =>
+          if i = s.readRegister 11 then b else s.memory i
+        stdin := bs }
+      (t.writeRegister 10 1).increaseCounter
+
 def fetch (p : Program) (s : State) : Option Command :=
   if s.counter % 4 = 0 then
     p[s.counter.toNat / 4]?
@@ -77,13 +93,19 @@ inductive Step : Program → State → State → Prop where
       fetch p s = some (.beq rs1 rs2 offset) →
       State.beq rs1 rs2 offset s = some t →
       Step p s t
-  -- only one specific ecall is modelled -- otherwise, fails.
+  -- only two specific ecalls are modelled -- otherwise, fails.
   | ecallWrite :
       fetch p s = some .ecall →
       s.readRegister 17 = 64 →
       s.readRegister 10 = 1 →
       s.readRegister 12 = 1 →
       Step p s s.writeByte
+  | ecallRead :
+      fetch p s = some .ecall →
+      s.readRegister 17 = 63 →
+      s.readRegister 10 = 0 →
+      s.readRegister 12 = 1 →
+      Step p s s.readByte
 
 /-- Finite execution between any two program points, including zero steps. -/
 inductive Eval : Program → State → State → Prop where
