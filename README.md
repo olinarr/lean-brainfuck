@@ -18,11 +18,17 @@ lake build
 
 ## Compiler
 
-[Bytecode/Syntax.lean](Bytecode/Syntax.lean) defines four decoded RV64I instructions (`addi`, `lbu`, `sb`, and `beq`) and a simplified `ecall` instruction to write on the standard output. [Bytecode/Semantics.lean](Bytecode/Semantics.lean) defines their execution rules.
+[Bytecode/Syntax.lean](Bytecode/Syntax.lean) defines four decoded RV64I instructions (`addi`, `lbu`, `sb`, and `beq`) and a simplified `ecall` instruction for one-byte reads from stdin and writes to stdout. [Bytecode/Semantics.lean](Bytecode/Semantics.lean) defines their execution rules.
 
-[Bytecode/Theorems.lean](Bytecode/Theorems.lean) will contain some theorems about the bytecode. For now, it only includes a toy example: it proves that, from their respective initial states, Brainfuck `.` and bytecode `out x0` both terminate and emit a single zero byte.
+[Bytecode/Theorems.lean](Bytecode/Theorems.lean) proves that Brainfuck `.` and the bytecode generated for it both terminate from their respective initial states and emit a single zero byte through the modeled output semantics.
 
 [Compiler.lean](Compiler.lean) is a work in progress. The goal is to translate Brainfuck programs into bytecode and prove that the translation preserves their behavior.
+
+### Current compiler assumptions
+
+- Input is a list of available bytes. Empty stdin represents EOF and leaves the current cell unchanged. The model assumes reads and writes complete without blocking or syscall errors.
+- Each compiled loop body contains at most 1,021 bytecode instructions, including any nested loops. Beyond this limit the forward branch displacement overflows and the jump can land at the wrong address.
+- Distinct Brainfuck tape positions visited during a run must map to distinct 64-bit addresses. The source pointer is an integer and the target address is its value modulo 2⁶⁴, so positions separated by 2⁶⁴ cells would alias.
 
 ## What the proofs say
 
