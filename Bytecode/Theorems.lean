@@ -1,5 +1,5 @@
 import Brainfuck.Semantics
-import Bytecode.Semantics
+import Compiler
 
 namespace Bytecode
 
@@ -12,13 +12,18 @@ def sameOutput (p : Program) (bf : Brainfuck.Program) : Prop :=
     Brainfuck.Eval bf Brainfuck.initialState bft ∧
     outputsMatchUpToConversion bft.stdout pt.stdout
 
-theorem dotMatchesOutZero :
-    ∃ bf, Brainfuck.parse "." = some bf ∧ sameOutput [.out 0] bf := by
-  refine ⟨.out, by cbv, Brainfuck.initialState.out, State.out 0 initialState,
-    ?_, .out, rfl⟩
-  refine ⟨⟨.step (.out rfl) .noStep, ?_⟩, rfl⟩
-  have atExit : fetch [.out 0] (State.out 0 initialState) = none := rfl
-  rintro ⟨_, next⟩
-  cases next <;> simp_all
+theorem compiledDotMatchesOutput :
+    ∃ bf, Brainfuck.parse "." = some bf ∧ sameOutput (compile bf) bf := by
+  let buffer := State.addi 11 1 0 initialState
+  let fd := State.addi 10 0 1 buffer
+  let count := State.addi 12 0 1 fd
+  let finalState := (State.addi 17 0 64 count).writeByte
+  refine ⟨.out, by cbv, Brainfuck.initialState.out, finalState, ?_, .out, rfl⟩
+  refine ⟨⟨?_, ?_⟩, rfl⟩
+  · repeat' apply Eval.step (Step.addi rfl)
+    exact .step (.ecallWrite rfl rfl rfl rfl) .noStep
+  · have atExit : fetch (compile .out) finalState = none := by decide +revert
+    rintro ⟨_, next⟩
+    cases next <;> simp_all
 
 end Bytecode
