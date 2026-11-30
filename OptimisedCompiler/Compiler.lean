@@ -12,7 +12,7 @@ open Bytecode renaming Program → BCProgram
 -- Compiles in an intermediate language that optimises arithmetic, and THEN to bytecode
 
 -- INTERMEDIATE LANGUAGE: basically Brainfuck, but supports magnitudes of sums and movements, and formatted as a list instead of a syntax tree.
-namespace OptimizedCompiler
+namespace OptimisedCompiler
 
 inductive Op where
   | add (n : UInt8) -- Since brainfuck cells are modulo 256, there is no use in storing values greater than 255
@@ -91,8 +91,8 @@ def intermediateToBytecode (list : List Op) : BCProgram :=
     all_goals simp only [countOperators]
     all_goals first | (apply Prod.Lex.left; omega) | (apply Prod.Lex.right; omega)
 
-end OptimizedCompiler
+end OptimisedCompiler
 
-open OptimizedCompiler in
+open OptimisedCompiler in
 def compile (bf : BFProgram) : BCProgram :=
   intermediateToBytecode (compressIntermediate (brainfuckToIntermediate bf))

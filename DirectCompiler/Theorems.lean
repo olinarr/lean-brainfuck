@@ -1,5 +1,5 @@
 import DirectCompiler.Compiler
-import Compiler.Proof
+import OptimisedCompiler.Proof
 
 open Brainfuck renaming Program → BFProgram
 open Bytecode renaming Program → BCProgram

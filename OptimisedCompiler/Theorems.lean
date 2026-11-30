@@ -1,10 +1,10 @@
-import Compiler.Compiler
-import Compiler.Proof
+import OptimisedCompiler.Compiler
+import OptimisedCompiler.Proof
 
 open Brainfuck renaming Program → BFProgram
 open Bytecode renaming Program → BCProgram
 
-open CompilerProof OptimizedCompiler Brainfuck
+open CompilerProof OptimisedCompiler Brainfuck
 
 private abbrev Relation := Brainfuck.State → Brainfuck.State → Prop
 
