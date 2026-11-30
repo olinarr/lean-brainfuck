@@ -14,6 +14,8 @@ structure State where
 -- or add some RISC-V instructions to do this at the beginning of each compiled program.
 def initialState : State := {}
 
+def getInputInitialState (input : List Byte) : State := {initialState with stdin := input}
+
 def State.readRegister (s : State) (r : Register) : Word :=
   if h : r = 0 then 0 else s.registers (r.pred h)
 

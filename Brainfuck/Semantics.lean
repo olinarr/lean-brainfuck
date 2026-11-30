@@ -10,6 +10,8 @@ structure State where
 
 def initialState : State := {}
 
+def getInputInitialState (input : List UInt8) : State := {initialState with stdin := input}
+
 def State.read (state : State) : UInt8 :=
   state.tape state.pointer
 
