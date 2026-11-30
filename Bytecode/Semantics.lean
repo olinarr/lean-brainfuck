@@ -1,6 +1,8 @@
 import Bytecode.Syntax
 
 namespace Bytecode
+abbrev Word := BitVec 64
+abbrev Byte := BitVec 8
 
 structure State where
   -- Slot i holds x(i + 1). Reads of x0 return zero and writes to x0 are discarded.

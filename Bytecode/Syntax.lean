@@ -10,8 +10,6 @@ namespace Bytecode
 
 abbrev UInt12 := BitVec 12
 abbrev Register := Fin 32
-abbrev Word := BitVec 64
-abbrev Byte := BitVec 8
 
 inductive Command where
   | addi (rd rs1 : Register) (imm : UInt12)
