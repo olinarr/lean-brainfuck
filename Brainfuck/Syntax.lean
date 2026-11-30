@@ -29,12 +29,12 @@ private def eatLoop (list : List Char) (depth : Nat) (sofar : List Char) : Optio
 -- We could also use "nop", but it would bloat the parsed program uselessly.
 def parseCommand (command : Char) : Option Program :=
   match command with 
-  | '+' => some Program.inc
-  | '-' => some Program.dec
-  | '<' => some Program.left
-  | '>' => some Program.right
-  | ',' => some Program.in
-  | '.' => some Program.out
+  | '+' => some .inc
+  | '-' => some .dec
+  | '<' => some .left
+  | '>' => some .right
+  | ',' => some .in
+  | '.' => some .out
   | _   => none
 
 -- A successful scan consumes one closing bracket in addition to the loop body.
