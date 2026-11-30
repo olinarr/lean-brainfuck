@@ -346,24 +346,24 @@ private theorem storeDecrement {s : Brainfuck.State} {b : Bytecode.State}
   · simp
 
 -- Keep the enclosing bytecode fixed so fragments can compose inside sequences and loops.
-private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
+private theorem direct_compile_runFragment {bf : BFProgram} {s u : Brainfuck.State}
     (run : Brainfuck.SafeEval bf s u) :
     ∀ (pre post : BCProgram) (t : Bytecode.State),
-      pre.length + (compile bf).length ≤ 1023 →
+      pre.length + (direct_compile bf).length ≤ 1023 →
       t.counter = pc pre.length → Related s t →
-      ∃ v, Bytecode.Eval (pre ++ compile bf ++ post) t v ∧
-        v.counter = pc (pre.length + (compile bf).length) ∧ Related u v := by
+      ∃ v, Bytecode.Eval (pre ++ direct_compile bf ++ post) t v ∧
+        v.counter = pc (pre.length + (direct_compile bf).length) ∧ Related u v := by
   induction run with
   | nop safe =>
     intro pre post t bound atStart rel
-    exact ⟨t, .noStep, by simpa [compile] using atStart, rel⟩
+    exact ⟨t, .noStep, by simpa [direct_compile] using atStart, rel⟩
   | seq p q rp rq ihp ihq =>
     intro pre post t bound atStart rel
-    simp only [compile, List.length_append] at bound ⊢
+    simp only [direct_compile, List.length_append] at bound ⊢
     obtain ⟨mid, e₁, mpc, mrel⟩ :=
-      ihp pre (compile q ++ post) t (by omega) atStart rel
+      ihp pre (direct_compile q ++ post) t (by omega) atStart rel
     obtain ⟨v, e₂, vpc, vrel⟩ :=
-      ihq (pre ++ compile p) post mid (by simp; omega) (by simpa using mpc) mrel
+      ihq (pre ++ direct_compile p) post mid (by simp; omega) (by simpa using mpc) mrel
     refine ⟨v, evalAppend (t := mid) ?_ ?_, ?_, vrel⟩
     · simpa [List.append_assoc] using e₁
     · simpa [List.append_assoc] using e₂
@@ -371,9 +371,9 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
   | left safe safe' =>
     intro pre post t bound atStart rel
     refine ⟨Bytecode.State.addi 1 1 (-1) t, .step (.addi ?_) .noStep, ?_, ?_⟩
-    · exact fetchAt (by simp [compile] at bound; omega) (by simpa using atStart)
+    · exact fetchAt (by simp [direct_compile] at bound; omega) (by simpa using atStart)
         (getFragment (i := 0) rfl)
-    · simpa [Bytecode.State.addi, Bytecode.State.increaseCounter, Bytecode.State.writeRegister, compile, atStart] using pcAdd pre.length
+    · simpa [Bytecode.State.addi, Bytecode.State.increaseCounter, Bytecode.State.writeRegister, direct_compile, atStart] using pcAdd pre.length
     · refine ⟨?_, rel.tape, rel.input, rel.output⟩
       simp [Bytecode.State.addi, Bytecode.State.increaseCounter, Bytecode.State.writeRegister,
         Bytecode.State.readRegister, Brainfuck.State.left]
@@ -383,9 +383,9 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
   | right safe safe' =>
     intro pre post t bound atStart rel
     refine ⟨Bytecode.State.addi 1 1 1 t, .step (.addi ?_) .noStep, ?_, ?_⟩
-    · exact fetchAt (by simp [compile] at bound; omega) (by simpa using atStart)
+    · exact fetchAt (by simp [direct_compile] at bound; omega) (by simpa using atStart)
         (getFragment (i := 0) rfl)
-    · simpa [Bytecode.State.addi, Bytecode.State.increaseCounter, Bytecode.State.writeRegister, compile, atStart] using pcAdd pre.length
+    · simpa [Bytecode.State.addi, Bytecode.State.increaseCounter, Bytecode.State.writeRegister, direct_compile, atStart] using pcAdd pre.length
     · refine ⟨?_, rel.tape, rel.input, rel.output⟩
       simp [Bytecode.State.addi, Bytecode.State.increaseCounter, Bytecode.State.writeRegister,
         Bytecode.State.readRegister, Brainfuck.State.right]
@@ -396,7 +396,7 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
     let a := Bytecode.State.lbu 2 1 0 t
     let b := Bytecode.State.addi 2 2 1 a
     let v := Bytecode.State.sb 2 1 0 b
-    simp only [compile, List.length_cons, List.length_nil] at bound ⊢
+    simp only [direct_compile, List.length_cons, List.length_nil] at bound ⊢
     have f (j : Nat) (z : Bytecode.State) (c : Bytecode.Command) (hj : j < 3)
         (hz : z.counter = pc (pre.length + j))
         (hc : ([.lbu 2 1 0, .addi 2 2 1, .sb 2 1 0] : BCProgram)[j]? = some c) :=
@@ -431,7 +431,7 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
     let a := Bytecode.State.lbu 2 1 0 t
     let b := Bytecode.State.addi 2 2 (-1) a
     let v := Bytecode.State.sb 2 1 0 b
-    simp only [compile, List.length_cons, List.length_nil] at bound ⊢
+    simp only [direct_compile, List.length_cons, List.length_nil] at bound ⊢
     have f (j : Nat) (z : Bytecode.State) (c : Bytecode.Command) (hj : j < 3)
         (hz : z.counter = pc (pre.length + j))
         (hc : ([.lbu 2 1 0, .addi 2 2 (-1), .sb 2 1 0] : BCProgram)[j]? = some c) :=
@@ -452,12 +452,12 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
       exact storeDecrement bRel safe scratch
   | loopExit p safe zero =>
     intro pre post t bound atStart rel
-    let body := compile p
+    let body := direct_compile p
     let off := BitVec.ofNat 12 (2 * (body.length + 2))
     let head : BCProgram := [.lbu 2 1 0, .beq 2 0 off]
     let tail : BCProgram := [.beq 0 0 (-off)]
     have bodyBound : pre.length + body.length + 3 ≤ 1023 := by
-      simpa [compile, body, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using bound
+      simpa [direct_compile, body, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using bound
     have cell := readCell rel safe
     have test : t.memory (t.readRegister 1) = 0 := by
       rw [cell]
@@ -468,16 +468,16 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
       simpa only [head, tail, off, v, a, ite_eq_left test] using loopHead body pre post t bodyBound atStart
     have aligned := loopHeadRelated rel v.counter
     refine ⟨v, ?_, ?_, aligned⟩
-    · simpa only [compile, body, head, tail, off] using ev
-    · simp [v, compile, body, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
+    · simpa only [direct_compile, body, head, tail, off] using ev
+    · simp [v, direct_compile, body, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
   | loopEnter p zero rp rl ihp ihl =>
     intro pre post t bound atStart rel
-    let body := compile p
+    let body := direct_compile p
     let off := BitVec.ofNat 12 (2 * (body.length + 2))
     let head : BCProgram := [.lbu 2 1 0, .beq 2 0 off]
     let tail : BCProgram := [.beq 0 0 (-off)]
     have bodyBound : pre.length + body.length + 3 ≤ 1023 := by
-      simpa [compile, body, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using bound
+      simpa [direct_compile, body, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using bound
     have safe := safeStart rp
     have cell := readCell rel safe
     have test : t.memory (t.readRegister 1) ≠ 0 := by
@@ -489,16 +489,16 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
       simpa only [head, tail, off, v, a, ite_eq_right test] using loopHead body pre post t bodyBound atStart
     have aligned := loopHeadRelated rel v.counter
     obtain ⟨mid, bodyEval, midPC, midRel⟩ :=
-      ihp (pre ++ head) (tail ++ post) v (by simp [head]; change pre.length + (compile p).length + 3 ≤ 1023 at bodyBound; omega)
+      ihp (pre ++ head) (tail ++ post) v (by simp [head]; change pre.length + (direct_compile p).length + 3 ≤ 1023 at bodyBound; omega)
         (by simp [v, head]) aligned
     let back := { mid with counter := pc pre.length }
     have backStep : Bytecode.Step (pre ++ (head ++ body ++ tail) ++ post) mid back :=
       loopBack body pre post mid bodyBound (by simpa [head, body, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using midPC)
     obtain ⟨last, rest, lastPC, lastRel⟩ := ihl pre post back bound rfl ⟨midRel.pointer, midRel.tape, midRel.input, midRel.output⟩
     refine ⟨last, evalAppend (t := v) ?_ (evalAppend (t := mid) ?_ (.step ?_ rest)), lastPC, lastRel⟩
-    · simpa only [compile, head, tail, body, off] using ev
-    · simpa only [compile, head, tail, body, off, List.append_assoc] using bodyEval
-    · simpa only [compile, head, tail, body, off] using backStep
+    · simpa only [direct_compile, head, tail, body, off] using ev
+    · simpa only [direct_compile, head, tail, body, off, List.append_assoc] using bodyEval
+    · simpa only [direct_compile, head, tail, body, off] using backStep
   | out safe =>
     intro pre post t bound atStart rel
     let a := Bytecode.State.addi 11 1 0 t
@@ -506,7 +506,7 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
     let c := Bytecode.State.addi 12 0 1 b
     let d := Bytecode.State.addi 17 0 64 c
     let v := d.writeByte
-    simp only [compile, List.length_cons, List.length_nil] at bound ⊢
+    simp only [direct_compile, List.length_cons, List.length_nil] at bound ⊢
     have f (j : Nat) (z : Bytecode.State) (cmd : Bytecode.Command) (hj : j < 5)
         (hz : z.counter = pc (pre.length + j))
         (hc : ([.addi 11 1 0, .addi 10 0 1, .addi 12 0 1, .addi 17 0 64, .ecall] : BCProgram)[j]? = some cmd) :=
@@ -539,7 +539,7 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
     let c := Bytecode.State.addi 12 0 1 b
     let d := Bytecode.State.addi 17 0 63 c
     let v := d.readByte
-    simp only [compile, List.length_cons, List.length_nil] at bound ⊢
+    simp only [direct_compile, List.length_cons, List.length_nil] at bound ⊢
     have f (j : Nat) (z : Bytecode.State) (cmd : Bytecode.Command) (hj : j < 5)
         (hz : z.counter = pc (pre.length + j))
         (hc : ([.addi 11 1 0, .addi 10 0 0, .addi 12 0 1, .addi 17 0 63, .ecall] : BCProgram)[j]? = some cmd) :=
@@ -569,9 +569,9 @@ private theorem runFragment {bf : BFProgram} {s u : Brainfuck.State}
 
 --- MAIN THEOREM HERE
 -- Given a program that never overflows or underflows the pointer, and that is short enough so that beq can safely jump, this program preserves output from every input (assuming we start from the initial state)
-theorem restrictedCorrectness (t : Brainfuck.State) (bf : BFProgram) (short : (compile bf).length ≤ 1023) (input : List UInt8) :
+theorem direct_compile_restrictedCorrectness (t : Brainfuck.State) (bf : BFProgram) (short : (direct_compile bf).length ≤ 1023) (input : List UInt8) :
     Brainfuck.SafeEval bf (Brainfuck.getInputInitialState input) t →
-    ∃ t' : Bytecode.State, Bytecode.terminatesNormally (compile bf) (Bytecode.getInputInitialState (input.map UInt8.toBitVec)) t' ∧  
+    ∃ t' : Bytecode.State, Bytecode.terminatesNormally (direct_compile bf) (Bytecode.getInputInitialState (input.map UInt8.toBitVec)) t' ∧  
     t.stdout.map UInt8.toBitVec = t'.stdout := by
   intro run
   have initialRelated :
@@ -579,16 +579,16 @@ theorem restrictedCorrectness (t : Brainfuck.State) (bf : BFProgram) (short : (c
         (Bytecode.getInputInitialState (input.map UInt8.toBitVec)) :=
     ⟨rfl, fun _ => rfl, rfl, rfl⟩
   obtain ⟨v, ev, endPC, related⟩ :=
-    runFragment run [] [] _ (by simpa using short) rfl initialRelated
+    direct_compile_runFragment run [] [] _ (by simpa using short) rfl initialRelated
   simp only [List.nil_append, List.append_nil, List.length_nil, Nat.zero_add] at ev endPC
-  have atEnd : Bytecode.isAtEnd (compile bf) v := by
+  have atEnd : Bytecode.isAtEnd (direct_compile bf) v := by
     unfold Bytecode.isAtEnd
     rw [endPC, pcNat short]
-  have noFetch : Bytecode.fetch (compile bf) v = none := by
+  have noFetch : Bytecode.fetch (direct_compile bf) v = none := by
     unfold Bytecode.fetch
     rw [endPC, ite_eq_left (pcAligned _ short), pcNat short]
     simp
-  have noStep : ¬ ∃ next, Bytecode.Step (compile bf) v next := by
+  have noStep : ¬ ∃ next, Bytecode.Step (direct_compile bf) v next := by
     rintro ⟨next, step⟩
     cases step <;> simp_all
   exact ⟨v, ⟨⟨ev, noStep⟩, atEnd⟩, related.output.symm⟩

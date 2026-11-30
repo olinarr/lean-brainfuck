@@ -31,14 +31,14 @@ lake build
 
 [Compiler/Compiler.lean](Compiler/Compiler.lean) defines `compile`, which translates a Brainfuck syntax tree into a list of decoded bytecode instructions.
 
-[Compiler/Theorems.lean](Compiler/Theorems.lean) contains `restrictedCorrectness`, a theorem stating that, for any input byte list and every "safe" Brainfuck program `p`, the corresponding compiled bytecode produces the same output bytes as `p`. Here, "safe" means that (1) the source program only ever visits tape positions from -2^63 to 2^63-1 (since the bytecode model assumes a tape pointer stored in a 64-bits register) and that (2) the compiled code has at most 1,023 instructions (since forward jumps of more than 1,023 instructions cannot be represented in the bytecode's signed 12-bit branch offset, which counts halfwords).
+[Compiler/Theorems.lean](Compiler/Theorems.lean) contains `direct_compile_restrictedCorrectness`, a theorem stating that, for any input byte list and every "safe" Brainfuck program `p`, the corresponding compiled bytecode produces the same output bytes as `p`. Here, "safe" means that (1) the source program only ever visits tape positions from -2^63 to 2^63-1 (since the bytecode model assumes a tape pointer stored in a 64-bits register) and that (2) the compiled code has at most 1,023 instructions (since forward jumps of more than 1,023 instructions cannot be represented in the bytecode's signed 12-bit branch offset, which counts halfwords).
 
 
 ### Current compiler assumptions
 
 - Both initial states start with a zeroed tape and the tape pointer at zero. Input is a list of available bytes. Empty stdin leaves the current cell unchanged. The model assumes reads and writes complete without blocking or syscall errors.
 - The theorem's whole-program bound ensures that every loop branch fits the signed 12-bit halfword offset used by the bytecode model. The compiler computes offsets modulo 2^12, so a loop body longer than 1,021 instructions can produce an incorrect forward branch.
-- The proof of `restrictedCorrectness` uses the signed interpretation of each 64-bit target address to match it to a Brainfuck tape position. The `SafeEval` bounds ensure this mapping preserves every position visited by the source execution.
+- The proof of `direct_compile_restrictedCorrectness` uses the signed interpretation of each 64-bit target address to match it to a Brainfuck tape position. The `SafeEval` bounds ensure this mapping preserves every position visited by the source execution.
 
 ## TODO
 

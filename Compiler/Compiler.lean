@@ -9,7 +9,8 @@ open Bytecode renaming Program → BCProgram
 -- conventions: x0 is always 0, x1 is the tape pointer
 -- x10, x11, x12, x17 are used by ecall for I/O
 
-def compile (bf : BFProgram) : BCProgram :=
+-- Directly compiles to Bytecode
+def direct_compile (bf : BFProgram) : BCProgram :=
   match bf with 
   | .inc => [.lbu 2 1 0, .addi 2 2 1, .sb 2 1 0]
   | .dec => [.lbu 2 1 0, .addi 2 2 (-1), .sb 2 1 0]
@@ -29,12 +30,44 @@ def compile (bf : BFProgram) : BCProgram :=
       .addi 17 0 63, -- Linux read syscall
       .ecall
     ] 
-  | .seq a b => compile a ++ compile b
+  | .seq a b => direct_compile a ++ direct_compile b
   | .loop a =>
-    let body := compile a
+    let body := direct_compile a
     -- Both jumps span the body plus two instructions, at two halfwords per instruction.
     let offset := BitVec.ofNat 12 (2 * (body.length + 2))
     [.lbu 2 1 0, .beq 2 0 offset] ++
     body ++
     [.beq 0 0 (-offset)]
   | .nop => []
+
+-- Compiles in an intermediate language that optimises arithmetic, and THEN to bytecode
+
+-- INTERMEDIATE LANGUAGE: basically Brainfuck, but supports magnitudes
+private inductive Op where
+  | add (n : UInt8) -- anyway, changes greater than that are lost in Brainfuck.
+  | left | right | «in» | out
+  | loop (body : List Op)
+
+private def brainfuckToIntermediate (bf : BFProgram) : List Op :=
+  match bf with
+  | .inc => [.add 1]
+  | .dec => [.add 255] -- recall: modulo 256 arithmetic
+  | .in => [.in]
+  | .out => [.out]
+  | .left => [.left]
+  | .right => [.right]
+  | .seq p q => brainfuckToIntermediate p ++ brainfuckToIntermediate q
+  | .loop p => [.loop (brainfuckToIntermediate p)]
+  | .nop => []
+
+private def compressIntermediate (list : List Op) : List Op :=
+  match list with
+  | .add m :: .add n :: rest => compressIntermediate (.add (m+n) :: rest)
+  | head :: rest => head :: compressIntermediate rest 
+  | [] => []
+
+private def intermediateToBytecode (list : List Op) : BCProgram :=
+  sorry
+
+def compile (bf : BFProgram) : BCProgram :=
+  intermediateToBytecode (compressIntermediate (brainfuckToIntermediate bf))
