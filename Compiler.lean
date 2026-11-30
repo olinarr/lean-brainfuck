@@ -1,5 +1,6 @@
 import Brainfuck.Syntax
 import Bytecode.Syntax
+import Brainfuck.Semantics
 import Bytecode.Semantics
 
 open Brainfuck renaming Program → BFProgram
@@ -38,5 +39,11 @@ def compile (bf : BFProgram) : BCProgram :=
     [.beq 0 0 (-offset)]
   | .nop => []
 
+#eval (Brainfuck.parse ",>,<[->+<]>.").map compile
 
-#eval (Brainfuck.parse "+>++[+].").map compile
+-- Given a program that never overflows or underflows the pointer, and that is short enough so that beq can safely jump, this program preserves output from the initialState
+-- TODO: prove this, and generalise it to "every input"
+theorem restrictedCorrectness (bf : BFProgram) (terminates : Brainfuck.SafeEval bf Brainfuck.initialState t) (short : (compile bf).length ≤ 1023) :
+    ∃ t' : Bytecode.State, Bytecode.terminatesNormally (compile bf) Bytecode.initialState t' ∧  
+    t.stdout.map UInt8.toBitVec = t'.stdout := by
+      sorry

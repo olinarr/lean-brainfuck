@@ -42,18 +42,41 @@ def State.in (state : State) : State :=
 def State.out (state : State) : State :=
   {state with stdout := state.stdout ++ [State.read state]}
 
--- Eval p s t describes a finite execution of p from state s to state t.
+-- Big step semantics: Eval p s t describes a finite execution of p from state s to state t.
 inductive Eval : Program → State → State → Prop where
-  | nop  {s : State} : Eval Program.nop  s s
-  | inc  {s : State} : Eval Program.inc  s (State.inc s)
-  | dec  {s : State} : Eval Program.dec  s (State.dec s)
-  | left {s : State} : Eval Program.left s (State.left s)
-  | right {s : State} : Eval Program.right s (State.right s)
-  | «in» {s : State} : Eval Program.in s (State.in s)
-  | out {s : State} : Eval Program.out s (State.out s)
-  | seq {p q : Program} {r s t : State} : Eval p s r → Eval q r t → Eval (Program.seq p q) s t
-  | loopExit {p : Program} {s : State} : State.read s = 0 → Eval (Program.loop p) s s
-  | loopEnter {p : Program} {r s t : State} :
+  | nop : Eval Program.nop s s
+  | inc : Eval Program.inc s (State.inc s)
+  | dec : Eval Program.dec s (State.dec s)
+  | left : Eval Program.left s (State.left s)
+  | right : Eval Program.right s (State.right s)
+  | «in» : Eval Program.in s (State.in s)
+  | out : Eval Program.out s (State.out s)
+  | seq (p q : Program) : Eval p s r → Eval q r t → Eval (Program.seq p q) s t
+  | loopExit (p : Program) : State.read s = 0 → Eval (Program.loop p) s s
+  | loopEnter (p : Program) :
       State.read s ≠ 0 → Eval p s r → Eval (Program.loop p) r t → Eval (Program.loop p) s t
+
+-- this 64 comes from the modelling of Bytecode, where the pointer is stored in a register
+-- of 64 bits
+def SafeState (s : State) : Prop :=
+  -(2^63) ≤ s.pointer ∧ s.pointer < 2^63
+
+-- Big-step semantics restricted to executions in which
+-- every intermediate pointer is within the signed 64-bit range.
+inductive SafeEval : Program → State → State → Prop where
+  | nop : SafeState s → SafeEval Program.nop s s
+  | inc : SafeState s → SafeEval Program.inc s (State.inc s)
+  | dec : SafeState s → SafeEval Program.dec s (State.dec s)
+  | left : SafeState s → SafeState (State.left s) → SafeEval Program.left s (State.left s)
+  | right : SafeState s → SafeState (State.right s) → SafeEval Program.right s (State.right s)
+  | «in» : SafeState s → SafeEval Program.in s (State.in s)
+  | out : SafeState s → SafeEval Program.out s (State.out s)
+  | seq (p q : Program) : SafeEval p s r → SafeEval q r t → SafeEval (Program.seq p q) s t -- SafeState s would be redunant here
+  | loopExit (p : Program) : SafeState s → State.read s = 0 → SafeEval (Program.loop p) s s
+  | loopEnter (p : Program) :
+      State.read s ≠ 0 → SafeEval p s r → SafeEval (Program.loop p) r t → SafeEval (Program.loop p) s t -- also here would be redunant
+
+def terminatesSafely (p : Program) := 
+  ∃ t : State, SafeEval p initialState t
 
 end Brainfuck
