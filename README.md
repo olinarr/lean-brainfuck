@@ -31,7 +31,7 @@ lake build
 
 [DirectCompiler/Compiler.lean](DirectCompiler/Compiler.lean) defines `direct_compile`, which translates Brainfuck directly to bytecode without optimisations.
 
-[Compiler/Compiler.lean](Compiler/Compiler.lean) defines `compile`, which slightly optimises the resulting bytecode. It merges adjacent `+` and `-` commands (for example, `+++---+++` becomes a single addition of 3), then compiles the result to bytecode.
+[Compiler/Compiler.lean](Compiler/Compiler.lean) defines `compile`, which slightly optimises the resulting bytecode. It merges adjacent `+` and `-` commands (for example, `+++---+++` becomes a single addition of 3), and similarly for adjacent `>` and `<` commands. It then compiles the result to bytecode.
 
 [DirectCompiler/Theorems.lean](DirectCompiler/Theorems.lean) contains `direct_compile_restrictedCorrectness` (for the unoptimised compiler), and [Compiler/Theorems.lean](Compiler/Theorems.lean) contains `restrictedCorrectness` (for the optimised compiler). Both theorems state that, for any input byte list and every "safe" Brainfuck program `p`, the corresponding compiled bytecode produces the same output bytes as `p`. Here, "safe" means that (1) the source program only ever visits tape positions from -2^63 to 2^63-1 (since the bytecode model assumes a tape pointer stored in a 64-bits register) and that (2) the compiled code has at most 1,023 instructions (since forward jumps of more than 1,023 instructions cannot be represented in the bytecode's signed 12-bit branch offset, which counts halfwords).
 
