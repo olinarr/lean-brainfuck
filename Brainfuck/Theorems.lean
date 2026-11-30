@@ -18,9 +18,9 @@ by
       omega
     | succ n ih =>
       by_cases zero : s.read = 0
-      · exact ⟨s, .loopExit zero⟩
+      · exact ⟨s, .loopExit _ zero⟩
       by_cases wrap : s.inc.read = 0
-      · exact ⟨s.inc, .loopEnter zero .inc (.loopExit wrap)⟩
+      · exact ⟨s.inc, .loopEnter _ zero .inc (.loopExit _ wrap)⟩
       have step : s.inc.read = s.read + 1 := by simp [State.inc, State.read]
       have bound : 256 - s.inc.read.toNat ≤ n := by
         rw [step, UInt8.toNat_add]
@@ -34,9 +34,9 @@ by
         simp
         omega
       obtain ⟨t, run⟩ := ih s.inc bound
-      exact ⟨t, .loopEnter zero .inc run⟩
+      exact ⟨t, .loopEnter _ zero .inc run⟩
   obtain ⟨t, run⟩ := finish 256 (State.inc initialState) (by omega)
-  exact ⟨t, .seq .inc run⟩
+  exact ⟨t, .seq _ _ .inc run⟩
 
 theorem simpleProgramLoops :
     ∃ p : Program, parse "+[]" = some p ∧
@@ -53,7 +53,7 @@ by
       exact ih rfl nonzero
   rintro ⟨t, run⟩
   cases run with
-  | seq inc loop =>
+  | seq _ _ inc loop =>
     cases inc
     exact emptyLoop loop rfl (by decide)
 
@@ -63,7 +63,7 @@ theorem skipsNestedLoopThenIncrements :
       ∀ i, s.tape i = if i = 0 then 1 else 0 := by
   let body := Program.seq .inc (.loop .inc)
   refine ⟨.seq (.loop body) .inc, by cbv, initialState.inc,
-    .seq (.loopExit rfl) .inc, ?_⟩
+    .seq _ _ (.loopExit _ rfl) .inc, ?_⟩
   intro i
   by_cases h : i = 0 <;> simp [State.inc, initialState, h]
 
@@ -81,7 +81,7 @@ by
   induction n generalizing s with
   | zero =>
     have zero : s.read = 0 := UInt8.toNat_inj.mp count
-    exact ⟨s, rfl, zero, fun _ _ => rfl, .loopExit zero⟩
+    exact ⟨s, rfl, zero, fun _ _ => rfl, .loopExit _ zero⟩
   | succ n ih =>
     have nonzero : s.read ≠ 0 := by
       intro zero
@@ -93,7 +93,7 @@ by
       simp_all
       omega
     obtain ⟨t, pointer, zero, cells, run⟩ := ih s.dec smaller
-    refine ⟨t, pointer, zero, ?_, .loopEnter nonzero .dec run⟩
+    refine ⟨t, pointer, zero, ?_, .loopEnter _ nonzero .dec run⟩
     intro i other
     simpa [State.dec, other] using cells i other
 
