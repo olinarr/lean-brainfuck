@@ -15,7 +15,7 @@ inductive Program where
   deriving Repr -- makes it printable
 
 -- Starting after an opening bracket, split the loop body from the following commands.
-def eatLoop (list : List Char) (depth : Nat) (sofar : List Char) : Option (List Char × List Char) :=
+private def eatLoop (list : List Char) (depth : Nat) (sofar : List Char) : Option (List Char × List Char) :=
   match list with
   | '[' :: rest => eatLoop rest (depth + 1) (sofar ++ ['['])
   | ']' :: rest =>
@@ -25,6 +25,8 @@ def eatLoop (list : List Char) (depth : Nat) (sofar : List Char) : Option (List 
   | other :: rest => eatLoop rest depth (sofar ++ [other])
   | [] => none
 
+-- Returns none for unrecognised symbols.
+-- We could also use "nop", but it would bloat the parsed program uselessly.
 def parseCommand (command : Char) : Option Program :=
   match command with 
   | '+' => some Program.inc
@@ -56,12 +58,20 @@ def auxParse (list : List Char) : Option Program :=
         | _ => none
     | none => none
   | ']' :: _ => none
-  | command :: [] => parseCommand command
+  -- If the program terminates with an unrecognised symbol, we end with a nop (we must return something)
+  -- Otherwise, we end with the command
+  | command :: [] => match parseCommand command with
+    | none => some Program.nop
+    | other => other
   | command :: rest =>
+    -- If the rest fails parsing, we return none (error)
+    -- Otherwise, if command is unrecognised, we skip it
+    -- Again otherwise, we compose the command with the rest (after parsing)
     match (parseCommand command, auxParse rest) with
+      | (_, none) => none
+      | (none, other) => other
       | (some command', some rest') => some (Program.seq command' rest')
-      | _ => none
-  | [] => Program.nop
+  | [] => some Program.nop
   termination_by list.length -- This proof is written by Codex.
   decreasing_by
     all_goals simp_wf
