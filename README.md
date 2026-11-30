@@ -1,6 +1,6 @@
 # Brainfuck in Lean
 
-This Lean 4 project defines a Brainfuck parser, execution semantics, and a RISC-V-based bytecode model. A compiler from Brainfuck to this bytecode is in progress. You can use them to state and prove theorems about Brainfuck programs. For example, `+[]` loops forever from the initial state, and `[-]` clears the current cell while preserving every other cell.
+This Lean 4 project defines a Brainfuck parser, execution semantics, and a RISC-V-based bytecode model. A compiler from Brainfuck to this bytecode is in progress. You can use them to state and prove theorems about Brainfuck programs. 
 
 ## Build it
 
