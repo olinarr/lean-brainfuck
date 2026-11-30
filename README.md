@@ -1,10 +1,10 @@
 # Brainfuck in Lean
 
-This Lean 4 project formalises Brainfuck and a small RV64I bytecode model. It includes a parser, a compiler, and a proof that compilation preserves normal termination and output for a restricted-but-realistic class of Brainfuck programs.
+This Lean 4 project formalises Brainfuck and a small RV64I bytecode model. It includes a parser, two compilers, and proofs that compilation preserves normal termination and output for a restricted-but-realistic class of Brainfuck programs.
 
 ## Build it
 
-With Lean's toolchain manager (elan) installed, run this command from the repository root to build all modules under `Brainfuck/`, `Bytecode/`, and `Compiler/`.
+With Lean's toolchain manager (elan) installed, run this command from the repository root to build all modules under `Brainfuck/`, `Bytecode/`, `DirectCompiler/`, and `Compiler/`.
 
 ```sh
 lake build
@@ -29,23 +29,30 @@ lake build
 
 [Bytecode/Syntax.lean](Bytecode/Syntax.lean) defines four decoded RV64I instructions (`addi`, `lbu`, `sb`, and `beq`). It also defines a simplified `ecall` instruction, supporting only one-byte reads and writes from stdin and stdout (respectively). [Bytecode/Semantics.lean](Bytecode/Semantics.lean) defines their execution rules.
 
-[Compiler/Compiler.lean](Compiler/Compiler.lean) defines `compile`, which translates a Brainfuck syntax tree into a list of decoded bytecode instructions.
+[DirectCompiler/Compiler.lean](DirectCompiler/Compiler.lean) defines `direct_compile`, which translates Brainfuck directly to bytecode without optimisations.
 
-[Compiler/Theorems.lean](Compiler/Theorems.lean) contains `direct_compile_restrictedCorrectness`, a theorem stating that, for any input byte list and every "safe" Brainfuck program `p`, the corresponding compiled bytecode produces the same output bytes as `p`. Here, "safe" means that (1) the source program only ever visits tape positions from -2^63 to 2^63-1 (since the bytecode model assumes a tape pointer stored in a 64-bits register) and that (2) the compiled code has at most 1,023 instructions (since forward jumps of more than 1,023 instructions cannot be represented in the bytecode's signed 12-bit branch offset, which counts halfwords).
+[Compiler/Compiler.lean](Compiler/Compiler.lean) defines `compile`, which slightly optimises the resulting bytecode. It merges adjacent `+` and `-` commands (for example, `+++---+++` becomes a single addition of 3), then compiles the result to bytecode.
 
+[DirectCompiler/Theorems.lean](DirectCompiler/Theorems.lean) contains `direct_compile_restrictedCorrectness` (for the unoptimised compiler), and [Compiler/Theorems.lean](Compiler/Theorems.lean) contains `restrictedCorrectness` (for the optimised compiler). Both theorems state that, for any input byte list and every "safe" Brainfuck program `p`, the corresponding compiled bytecode produces the same output bytes as `p`. Here, "safe" means that (1) the source program only ever visits tape positions from -2^63 to 2^63-1 (since the bytecode model assumes a tape pointer stored in a 64-bits register) and that (2) the compiled code has at most 1,023 instructions (since forward jumps of more than 1,023 instructions cannot be represented in the bytecode's signed 12-bit branch offset, which counts halfwords).
 
 ### Current compiler assumptions
 
 - Both initial states start with a zeroed tape and the tape pointer at zero. Input is a list of available bytes. Empty stdin leaves the current cell unchanged. The model assumes reads and writes complete without blocking or syscall errors.
-- The theorem's whole-program bound ensures that every loop branch fits the signed 12-bit halfword offset used by the bytecode model. The compiler computes offsets modulo 2^12, so a loop body longer than 1,021 instructions can produce an incorrect forward branch.
-- The proof of `direct_compile_restrictedCorrectness` uses the signed interpretation of each 64-bit target address to match it to a Brainfuck tape position. The `SafeEval` bounds ensure this mapping preserves every position visited by the source execution.
+- The whole-program bound in both theorems ensures that every loop branch fits the signed 12-bit halfword offset used by the bytecode model. Both compilers compute offsets modulo 2^12, so a loop body longer than 1,021 instructions can produce an incorrect forward branch.
+- Both proofs use the signed interpretation of each 64-bit target address to match it to a Brainfuck tape position. The `SafeEval` bounds ensure this mapping preserves every position visited by the source execution.
 
 ## TODO
 
 - [ ] Write down the modelling choices, assumptions and trust boundaries.
 - [ ] Check each generated loop branch offset and report out-of-range offsets during compilation.
-- [ ] Extend the correctness proof to programs beyond the current whole-program bound whose branch offsets fit.
+- [ ] Extend the correctness proofs to programs beyond the current whole-program bound whose branch offsets fit.
 
 ## Authorship
 
-I wrote most of the code myself, with occasional guidance from Codex. For the theorems, I formulated the statements independently and asked Codex to develop the corresponding proofs. The Brainfuck formalisation and compiler implementation were written almost entirely by hand, with minimal AI assistance for guidance and debugging. I relied slightly more on Codex for the RISC-V formalisation, primarily to understand the intended semantics of the instruction set and double-check the correctness of my implementation. Nonetheless, I take responsibility for the code myself, and have checked everything carefully.
+### Code
+
+I wrote most of the code myself, with occasional guidance from Codex. In particular, the Brainfuck formalisation and compilers implementation were written almost essentially by hand, with minimal AI assistance for guidance and debugging. I relied slightly more on Codex for the RISC-V formalisation, primarily to understand the intended semantics of the instruction set and double-check the correctness of my implementation against the low-level memory details. Nonetheless, I take responsibility for the code myself, and have checked everything carefully.
+
+### Theorems
+
+I formulated the statements entirely by hand, but asked Codex to develop the corresponding proofs.
