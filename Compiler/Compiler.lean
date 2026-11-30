@@ -38,5 +38,3 @@ def compile (bf : BFProgram) : BCProgram :=
     body ++
     [.beq 0 0 (-offset)]
   | .nop => []
-
-#eval (Brainfuck.parse ",>,<[->+<]>.").map compile
