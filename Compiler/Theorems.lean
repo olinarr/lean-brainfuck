@@ -90,49 +90,49 @@ private theorem readWritten (t : Bytecode.State) (r q : Bytecode.Register) (w : 
     (w : Bytecode.Word) : (t.writeRegister r w).counter = t.counter := by
   simp [Bytecode.State.writeRegister]; split <;> rfl
 
-@[local simp] private theorem addimemory (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) :
+@[local simp] private theorem addimemory (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) :
     (t.addi rd rs imm).memory = t.memory := by
   unfold Bytecode.State.addi Bytecode.State.increaseCounter Bytecode.State.writeRegister
   split <;> rfl
 
-@[local simp] private theorem addistdin (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) :
+@[local simp] private theorem addistdin (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) :
     (t.addi rd rs imm).stdin = t.stdin := by
   unfold Bytecode.State.addi Bytecode.State.increaseCounter Bytecode.State.writeRegister
   split <;> rfl
 
-@[local simp] private theorem addistdout (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) :
+@[local simp] private theorem addistdout (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) :
     (t.addi rd rs imm).stdout = t.stdout := by
   unfold Bytecode.State.addi Bytecode.State.increaseCounter Bytecode.State.writeRegister
   split <;> rfl
 
-@[local simp] private theorem addicounter (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) :
+@[local simp] private theorem addicounter (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) :
     (t.addi rd rs imm).counter = t.counter + 4 := by
   simp [Bytecode.State.addi, Bytecode.State.increaseCounter]
 
-@[local simp] private theorem addireadRegister (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) (q : Bytecode.Register) :
+@[local simp] private theorem addireadRegister (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) (q : Bytecode.Register) :
     (t.addi rd rs imm).readRegister q = if q = 0 then 0 else if rd = q then t.readRegister rs + imm.signExtend 64 else t.readRegister q := by
   exact readWritten _ _ _ _
 
-@[local simp] private theorem lbumemory (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) :
+@[local simp] private theorem lbumemory (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) :
     (t.lbu rd rs imm).memory = t.memory := by
   unfold Bytecode.State.lbu Bytecode.State.increaseCounter Bytecode.State.writeRegister
   split <;> rfl
 
-@[local simp] private theorem lbustdin (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) :
+@[local simp] private theorem lbustdin (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) :
     (t.lbu rd rs imm).stdin = t.stdin := by
   unfold Bytecode.State.lbu Bytecode.State.increaseCounter Bytecode.State.writeRegister
   split <;> rfl
 
-@[local simp] private theorem lbustdout (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) :
+@[local simp] private theorem lbustdout (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) :
     (t.lbu rd rs imm).stdout = t.stdout := by
   unfold Bytecode.State.lbu Bytecode.State.increaseCounter Bytecode.State.writeRegister
   split <;> rfl
 
-@[local simp] private theorem lbucounter (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) :
+@[local simp] private theorem lbucounter (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) :
     (t.lbu rd rs imm).counter = t.counter + 4 := by
   simp [Bytecode.State.lbu, Bytecode.State.increaseCounter]
 
-@[local simp] private theorem lbureadRegister (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.UInt12) (q : Bytecode.Register) :
+@[local simp] private theorem lbureadRegister (t : Bytecode.State) (rd rs : Bytecode.Register) (imm : Bytecode.Imm12) (q : Bytecode.Register) :
     (t.lbu rd rs imm).readRegister q = if q = 0 then 0 else if rd = q then (t.memory (t.readRegister rs + imm.signExtend 64)).zeroExtend 64 else t.readRegister q := by
   exact readWritten _ _ _ _
 
@@ -317,7 +317,7 @@ private theorem readByteRelated {s : Brainfuck.State} {t : Bytecode.State}
       exact rel.output
 
 private theorem addiRelated {s : Brainfuck.State} {t : Bytecode.State}
-    (rel : Related s t) {rd rs : Bytecode.Register} (h : rd ≠ 1) (imm : Bytecode.UInt12) :
+    (rel : Related s t) {rd rs : Bytecode.Register} (h : rd ≠ 1) (imm : Bytecode.Imm12) :
     Related s (t.addi rd rs imm) := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · simpa [h] using rel.pointer
@@ -331,7 +331,7 @@ private theorem storeDecrement {s : Brainfuck.State} {b : Bytecode.State}
     Related s.dec (b.sb 2 1 0) := by
   refine ⟨rel.pointer, ?_, rel.input, rel.output⟩
   intro x
-  simp only [Bytecode.State.sb, show (0 : Bytecode.UInt12).signExtend 64 = 0 by decide]
+  simp only [Bytecode.State.sb, show (0 : Bytecode.Imm12).signExtend 64 = 0 by decide]
   rw [rel.pointer, rel.tape, scratch]
   simp [Brainfuck.State.dec, addrEq safe, UInt8.toBitVec_sub]
   split

@@ -8,14 +8,14 @@ every byte address is readable and writable.
 
 namespace Bytecode
 
-abbrev UInt12 := BitVec 12
+abbrev Imm12 := BitVec 12
 abbrev Register := Fin 32
 
 inductive Command where
-  | addi (rd rs1 : Register) (imm : UInt12)
-  | lbu (rd rs1 : Register) (offset : UInt12)
-  | sb (rs2 rs1 : Register) (offset : UInt12)
-  | beq (rs1 rs2 : Register) (offset : UInt12)
+  | addi (rd rs1 : Register) (imm : Imm12)
+  | lbu (rd rs1 : Register) (offset : Imm12)
+  | sb (rs2 rs1 : Register) (offset : Imm12)
+  | beq (rs1 rs2 : Register) (offset : Imm12)
   | ecall -- Models one-byte Linux reads from stdin and writes to stdout.
   deriving Repr -- makes it printable
 

@@ -28,14 +28,14 @@ def State.writeRegister (s : State) (r : Register) (w : Word) : State :=
 def State.increaseCounter (s : State) : State :=
   { s with counter := s.counter + 4 }
 
-def State.addi (rd rs1 : Register) (imm : UInt12) (s : State) : State :=
+def State.addi (rd rs1 : Register) (imm : Imm12) (s : State) : State :=
   (s.writeRegister rd (s.readRegister rs1 + imm.signExtend 64)).increaseCounter
 
-def State.lbu (rd rs1 : Register) (offset : UInt12) (s : State) : State :=
+def State.lbu (rd rs1 : Register) (offset : Imm12) (s : State) : State :=
   let address := s.readRegister rs1 + offset.signExtend 64
   (s.writeRegister rd ((s.memory address).zeroExtend 64)).increaseCounter
 
-def State.sb (rs2 rs1 : Register) (offset : UInt12) (s : State) : State :=
+def State.sb (rs2 rs1 : Register) (offset : Imm12) (s : State) : State :=
   { s with
     memory := fun i =>
       if i = s.readRegister rs1 + offset.signExtend 64 then
@@ -44,7 +44,7 @@ def State.sb (rs2 rs1 : Register) (offset : UInt12) (s : State) : State :=
         s.memory i
     counter := s.counter + 4 }
 
-def State.beq (rs1 rs2 : Register) (offset : UInt12) (s : State) : Option State :=
+def State.beq (rs1 rs2 : Register) (offset : Imm12) (s : State) : Option State :=
   if s.readRegister rs1 = s.readRegister rs2 then
     -- The signed displacement counts halfwords from the branch's own address.
     let target := s.counter + offset.signExtend 64 * 2
