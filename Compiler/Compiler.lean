@@ -15,14 +15,14 @@ open Bytecode renaming Program → BCProgram
 namespace OptimizedCompiler
 
 inductive Op where
-  | add (n : UInt8) -- anyway, changes greater than that are lost in Brainfuck.
+  | add (n : UInt8) -- Since brainfuck cells are modulo 256, there is no use in storing values greater than 255
   | left | right | «in» | out
   | loop (body : List Op)
 
 def brainfuckToIntermediate (bf : BFProgram) : List Op :=
   match bf with
   | .inc => [.add 1]
-  | .dec => [.add 255] -- recall: modulo 256 arithmetic
+  | .dec => [.add 255] -- -1 modulo 256 is 255
   | .in => [.in]
   | .out => [.out]
   | .left => [.left]
@@ -33,18 +33,17 @@ def brainfuckToIntermediate (bf : BFProgram) : List Op :=
 
 def compressIntermediate (list : List Op) : List Op :=
   match list with
+  -- Cell values wrap at 256, so the count can wrap too
   | .add m :: .add n :: rest => compressIntermediate (.add (m+n) :: rest)
   | .loop p :: rest => .loop (compressIntermediate p) :: compressIntermediate rest
   | head :: rest => head :: compressIntermediate rest 
   | [] => []
 
-def deltaToImm12 (n : UInt8) : Bytecode.Imm12 :=
-  n.toBitVec.signExtend 12
-
 def intermediateToBytecode (list : List Op) : BCProgram :=
   match list with 
   | .add 0 :: rest => intermediateToBytecode rest
-  | .add n :: rest => [.lbu 2 1 0, .addi 2 2 (deltaToImm12 n), .sb 2 1 0] ++ intermediateToBytecode rest
+  -- convert a value from 0 to 255 to the type that .addi accepts (a bitvec of 12)
+  | .add n :: rest => [.lbu 2 1 0, .addi 2 2 (n.toBitVec.signExtend 12), .sb 2 1 0] ++ intermediateToBytecode rest
   | .left :: rest => [.addi 1 1 (-1)] ++ intermediateToBytecode rest
   | .right :: rest => [.addi 1 1 1] ++ intermediateToBytecode rest
   | .out :: rest => [
