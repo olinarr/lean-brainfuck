@@ -1,45 +1,7 @@
-import Brainfuck.Syntax
-import Bytecode.Syntax
-import Brainfuck.Semantics
-import Bytecode.Semantics
+import Compiler.Compiler
 
 open Brainfuck renaming Program → BFProgram
 open Bytecode renaming Program → BCProgram
-
--- conventions: x0 is always 0, x1 is the tape pointer
--- x10, x11, x12, x17 are used by ecall for I/O
-
-def compile (bf : BFProgram) : BCProgram :=
-  match bf with 
-  | .inc => [.lbu 2 1 0, .addi 2 2 1, .sb 2 1 0]
-  | .dec => [.lbu 2 1 0, .addi 2 2 (-1), .sb 2 1 0]
-  | .left => [.addi 1 1 (-1)]
-  | .right => [.addi 1 1 1]
-  | .out => [
-      .addi 11 1 0,  -- Buffer address (tape pointer)
-      .addi 10 0 1,  -- File descriptor (stdout)
-      .addi 12 0 1,  -- Number of bytes (1)
-      .addi 17 0 64, -- Linux write syscall
-      .ecall
-    ]
-  | .in => [
-      .addi 11 1 0,  -- Buffer address (tape pointer)
-      .addi 10 0 0,  -- File descriptor (stdin)
-      .addi 12 0 1,  -- Number of bytes (1)
-      .addi 17 0 63, -- Linux read syscall
-      .ecall
-    ] 
-  | .seq a b => compile a ++ compile b
-  | .loop a =>
-    let body := compile a
-    -- Both jumps span the body plus two instructions, at two halfwords per instruction.
-    let offset := BitVec.ofNat 12 (2 * (body.length + 2))
-    [.lbu 2 1 0, .beq 2 0 offset] ++
-    body ++
-    [.beq 0 0 (-offset)]
-  | .nop => []
-
-#eval (Brainfuck.parse ",>,<[->+<]>.").map compile
 
 -- An instruction index corresponds to a four-byte-aligned address.
 private def pc (i : Nat) : Bytecode.Word := BitVec.ofInt 64 (4 * (i : Int))
@@ -625,3 +587,30 @@ theorem restrictedCorrectness (t : Brainfuck.State) (bf : BFProgram) (short : (c
     rintro ⟨next, step⟩
     cases step <;> simp_all
   exact ⟨v, ⟨⟨ev, noStep⟩, atEnd⟩, related.output.symm⟩
+
+namespace Bytecode
+
+def outputsMatchUpToConversion (a : List UInt8) (b : List Byte) : Prop :=
+  a.map UInt8.toBitVec = b
+
+def sameOutput (p : Program) (bf : Brainfuck.Program) : Prop :=
+  ∃ bft pt,
+    terminatesNormally p initialState pt ∧
+    Brainfuck.Eval bf Brainfuck.initialState bft ∧
+    outputsMatchUpToConversion bft.stdout pt.stdout
+
+theorem compiledDotMatchesOutput :
+    ∃ bf, Brainfuck.parse "." = some bf ∧ sameOutput (compile bf) bf := by
+  let buffer := State.addi 11 1 0 initialState
+  let fd := State.addi 10 0 1 buffer
+  let count := State.addi 12 0 1 fd
+  let finalState := (State.addi 17 0 64 count).writeByte
+  refine ⟨.out, by cbv, Brainfuck.initialState.out, finalState, ?_, .out, rfl⟩
+  refine ⟨⟨?_, ?_⟩, rfl⟩
+  · repeat' apply Eval.step (Step.addi rfl)
+    exact .step (.ecallWrite rfl rfl rfl rfl) .noStep
+  · have atExit : fetch (compile .out) finalState = none := by decide +revert
+    rintro ⟨_, next⟩
+    cases next <;> simp_all
+
+end Bytecode

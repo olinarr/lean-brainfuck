@@ -1,10 +1,10 @@
 # Brainfuck in Lean
 
-This Lean 4 project defines a Brainfuck parser, execution semantics, and a RISC-V-based bytecode model. A compiler from Brainfuck to this bytecode is in progress. You can use them to state and prove theorems about Brainfuck programs. 
+This Lean 4 project formalizes Brainfuck and a small RV64I bytecode model. It includes a parser, a compiler, and a proof that compilation preserves normal termination and output for a restricted class of Brainfuck executions.
 
 ## Build it
 
-With Lean's toolchain manager (elan) installed, run this command from the repository root to check all Lean modules, including the bytecode model and the proofs.
+With Lean's toolchain manager (elan) installed, run this command from the repository root to build all modules under `Brainfuck/`, `Bytecode/`, and `Compiler/`.
 
 ```sh
 lake build
@@ -14,21 +14,7 @@ lake build
 
 [Brainfuck/Semantics.lean](Brainfuck/Semantics.lean) defines the machine state and execution rules. The tape starts at zero, extends in both directions, and stores bytes that wrap modulo 256. The pointer starts at address zero. Input and output are lists of bytes. Reading from empty input leaves the state unchanged.
 
-`Brainfuck.Eval p s t` means that program `p` can finish in state `t` when started in state `s`. Each proof of this relation describes a finite execution.
-
-## Compiler
-
-[Bytecode/Syntax.lean](Bytecode/Syntax.lean) defines four decoded RV64I instructions (`addi`, `lbu`, `sb`, and `beq`) and a simplified `ecall` instruction for one-byte reads from stdin and writes to stdout. [Bytecode/Semantics.lean](Bytecode/Semantics.lean) defines their execution rules.
-
-[Bytecode/Theorems.lean](Bytecode/Theorems.lean) proves that Brainfuck `.` and the bytecode generated for it both terminate from their respective initial states and emit a single zero byte through the modeled output semantics.
-
-[Compiler.lean](Compiler.lean) is a work in progress. The goal is to translate Brainfuck programs into bytecode and prove that the translation preserves their behavior.
-
-### Current compiler assumptions
-
-- Input is a list of available bytes. Empty stdin represents EOF and leaves the current cell unchanged. The model assumes reads and writes complete without blocking or syscall errors.
-- Each compiled loop body contains at most 1,021 bytecode instructions, including any nested loops. Beyond this limit the forward branch displacement overflows and the jump can land at the wrong address.
-- Distinct Brainfuck tape positions visited during a run must map to distinct 64-bit addresses. The source pointer is an integer and the target address is its value modulo 2⁶⁴, so positions separated by 2⁶⁴ cells would alias.
+`Brainfuck.Eval p s t` describes a finite execution of program `p` from state `s` to state `t`. `Brainfuck.SafeEval` additionally requires the tape pointer to stay within the signed 64-bit range (−2⁶³ through 2⁶³ − 1) throughout the execution.
 
 ## What the proofs say
 
@@ -39,11 +25,25 @@ lake build
 | `[+[+]]+` | From the initial state, execution skips the outer loop. The final tape contains one at address zero and zero everywhere else. |
 | `[-]` | From any state, the loop terminates with the current cell at zero, the pointer at its original address, and all other cells unchanged. |
 
+## Compiler
+
+[Bytecode/Syntax.lean](Bytecode/Syntax.lean) defines four decoded RV64I instructions (`addi`, `lbu`, `sb`, and `beq`) and a simplified `ecall` instruction for one-byte reads from stdin and writes to stdout. [Bytecode/Semantics.lean](Bytecode/Semantics.lean) defines their execution rules.
+
+[Compiler/Compiler.lean](Compiler/Compiler.lean) defines `compile`, which translates a Brainfuck syntax tree into a list of decoded bytecode instructions.
+
+[Compiler/Theorems.lean](Compiler/Theorems.lean) proves `restrictedCorrectness`. For any input byte list, if a Brainfuck program terminates from the corresponding initial state under `SafeEval` and its compiled code has at most 1,023 instructions, the bytecode terminates normally from its corresponding initial state and produces the same output bytes. The same module contains `Bytecode.compiledDotMatchesOutput`, which proves that `.` and its compiled bytecode both terminate with matching output from their respective initial states.
+
+### Current compiler assumptions
+
+- Both initial states start with a zeroed tape and the tape pointer at zero. Input is a list of available bytes. Empty stdin represents EOF and leaves the current cell unchanged. The model assumes reads and writes complete without blocking or syscall errors.
+- The theorem's whole-program bound ensures that every loop branch fits the signed 12-bit halfword offset used by the bytecode model. The compiler computes offsets modulo 2¹², so a loop body longer than 1,021 instructions can produce an incorrect forward branch.
+- The proof uses the signed interpretation of each 64-bit target address to match it to a Brainfuck tape position. The `SafeEval` bounds ensure this mapping preserves every position visited by the source execution.
+
 ## TODO
 
 - [ ] Write down the modelling choices, assumptions and trust boundaries.
-- [ ] Check that generated loop branches fit the signed 12-bit RISC-V branch displacement, and report when they do not.
-- [ ] Prove that successfully compiled programs preserve termination and produce the same output as their Brainfuck source under the stated tape bounds.
+- [ ] Check each generated loop branch offset and report out-of-range offsets during compilation.
+- [ ] Extend the correctness proof to programs beyond the current whole-program bound whose branch offsets fit.
 
 ## Authorship
 

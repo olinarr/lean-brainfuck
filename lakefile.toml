@@ -3,4 +3,4 @@ defaultTargets = ["Brainfuck"]
 
 [[lean_lib]]
 name = "Brainfuck"
-globs = ["Brainfuck.+", "Bytecode.+", "Compiler"]
+globs = ["Brainfuck.+", "Bytecode.+", "Compiler.+"]
