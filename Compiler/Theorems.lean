@@ -592,3 +592,11 @@ theorem direct_compile_restrictedCorrectness (t : Brainfuck.State) (bf : BFProgr
     rintro ⟨next, step⟩
     cases step <;> simp_all
   exact ⟨v, ⟨⟨ev, noStep⟩, atEnd⟩, related.output.symm⟩
+
+
+
+theorem restrictedCorrectness (t : Brainfuck.State) (bf : BFProgram) (short : (compile bf).length ≤ 1023) (input : List UInt8) :
+    Brainfuck.SafeEval bf (Brainfuck.getInputInitialState input) t →
+    ∃ t' : Bytecode.State, Bytecode.terminatesNormally (compile bf) (Bytecode.getInputInitialState (input.map UInt8.toBitVec)) t' ∧  
+    t.stdout.map UInt8.toBitVec = t'.stdout := by
+      sorry
