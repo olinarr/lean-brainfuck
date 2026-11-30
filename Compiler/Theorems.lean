@@ -11,6 +11,9 @@ private abbrev Relation := Brainfuck.State → Brainfuck.State → Prop
 private def addCell (s : Brainfuck.State) (n : UInt8) : Brainfuck.State :=
   { s with tape := fun i => s.tape i + (if i = s.pointer then n else 0) }
 
+private def moveBy (s : Brainfuck.State) (n : Int) : Brainfuck.State :=
+  { s with pointer := s.pointer + n }
+
 private inductive LoopRun (body : Relation) : Relation where
   | exit (safe : SafeState s) (zero : s.read = 0) : LoopRun body s s
   | enter (safe : SafeState s) (nonzero : s.read ≠ 0) (step : body s m)
@@ -25,8 +28,7 @@ private theorem LoopRun.map {p q : Relation} (h : ∀ {s u}, p s u → q s u)
 mutual
   private def opRun : Op → Relation
     | .add n => fun s u => SafeState s ∧ u = addCell s n
-    | .left => fun s u => u = s.left
-    | .right => fun s u => u = s.right
+    | .move n => fun s u => u = moveBy s n
     | .in => fun s u => SafeState s ∧ u = s.in
     | .out => fun s u => SafeState s ∧ u = s.out
     | .loop body => LoopRun (blockRun body)
@@ -75,24 +77,27 @@ private theorem compressRun (ops : List Op) {s u} (run : blockRun ops s u) :
   | case1 m n rest ih =>
     obtain ⟨_, ⟨safe, rfl⟩, _, ⟨_, rfl⟩, tail⟩ := run
     exact ih ⟨_, ⟨safe, rfl⟩, addCell_add s m n ▸ tail⟩
-  | case2 body rest ihBody ihRest =>
+  | case2 m n rest ih =>
+    obtain ⟨_, rfl, _, rfl, tail⟩ := run
+    exact ih ⟨_, rfl, by simpa [moveBy, Int.add_assoc] using tail⟩
+  | case3 body rest ihBody ihRest =>
     obtain ⟨m, loop, tail⟩ := run
     exact ⟨m, LoopRun.map (fun h => ihBody h) loop, ihRest tail⟩
-  | case3 =>
+  | case4 =>
     obtain ⟨m, step, tail⟩ := run
     exact ⟨m, step, by solve_by_elim⟩
-  | case4 => exact run
+  | case5 => exact run
 
 private theorem fragmentAdd (s : Brainfuck.State) (safe : SafeState s) (n : UInt8) :
-    Fragment [.lbu 2 1 0, .addi 2 2 (deltaToImm12 n), .sb 2 1 0] s (addCell s n) := by
+    Fragment [.lbu 2 1 0, .addi 2 2 (n.toBitVec.signExtend 12), .sb 2 1 0] s (addCell s n) := by
     intro pre post t bound atStart rel
     let a := Bytecode.State.lbu 2 1 0 t
-    let b := Bytecode.State.addi 2 2 (deltaToImm12 n) a
+    let b := Bytecode.State.addi 2 2 (n.toBitVec.signExtend 12) a
     let v := Bytecode.State.sb 2 1 0 b
     simp only [List.length_cons, List.length_nil] at bound ⊢
     have f (j : Nat) (z : Bytecode.State) (c : Bytecode.Command) (hj : j < 3)
         (hz : z.counter = pc (pre.length + j))
-        (hc : ([.lbu 2 1 0, .addi 2 2 (deltaToImm12 n), .sb 2 1 0] : BCProgram)[j]? = some c) :=
+        (hc : ([.lbu 2 1 0, .addi 2 2 (n.toBitVec.signExtend 12), .sb 2 1 0] : BCProgram)[j]? = some c) :=
       fetchAt (by omega) hz (getFragment (pre := pre) (post := post) hc)
     have ca : a.counter = pc (pre.length + 1) := by
       simpa [a, atStart] using pcAdd pre.length
@@ -113,13 +118,22 @@ private theorem fragmentAdd (s : Brainfuck.State) (safe : SafeState s) (n : UInt
         · rename_i eq
           rw [eq]
           rw [BitVec.setWidth_add (i := 8) _ _ (by decide)]
-          simp [deltaToImm12]
+          simp
           bv_decide
         · simp
       · simp [v, b, a, Bytecode.State.sb, 
           addCell, rel.input]
       · simp [v, b, a, Bytecode.State.sb, 
           addCell, rel.output]
+
+private theorem fragmentMove (s : Brainfuck.State) (n : Int) (lo : -2048 ≤ n) (hi : n < 2048) :
+    Fragment [.addi 1 1 (BitVec.ofInt 12 n)] s (moveBy s n) := by
+  intro pre post t bound atStart rel
+  refine ⟨t.addi 1 1 (BitVec.ofInt 12 n), .step (.addi ?_) .noStep, ?_, ?_⟩
+  · exact fetchAt (by simp at bound; omega) (by simpa using atStart) (getFragment (i := 0) rfl)
+  · simpa [atStart] using pcAdd pre.length
+  · refine ⟨?_, rel.tape, rel.input, rel.output⟩
+    simp [moveBy, rel.pointer, extendOffset lo hi, BitVec.ofInt_add]
 
 private theorem emitRun (ops : List Op) {s u} (run : blockRun ops s u) :
     Fragment (intermediateToBytecode ops) s u := by
@@ -133,17 +147,27 @@ private theorem emitRun (ops : List Op) {s u} (run : blockRun ops s u) :
     exact fragmentAppend (fragmentAdd s safe n) (ih tail)
   | case3 rest ih =>
     obtain ⟨_, rfl, tail⟩ := run
-    exact fragmentAppend fragmentLeft (ih tail)
-  | case4 rest ih =>
+    exact ih (by simpa [moveBy] using tail)
+  | case4 n rest _ _ ih =>
     obtain ⟨_, rfl, tail⟩ := run
-    exact fragmentAppend fragmentRight (ih tail)
-  | case5 rest ih =>
+    apply fragmentAppend (fragmentMove s 2047 (by decide) (by decide))
+    apply ih
+    exact ⟨_, rfl, by simpa [moveBy, Int.add_assoc, show 2047 + (n - 2047) = n by omega] using tail⟩
+  | case5 n rest _ _ _ ih =>
+    obtain ⟨_, rfl, tail⟩ := run
+    apply fragmentAppend (fragmentMove s (-2048) (by decide) (by decide))
+    apply ih
+    exact ⟨_, rfl, by simpa [moveBy, Int.add_assoc, show -2048 + (n + 2048) = n by omega] using tail⟩
+  | case6 n rest _ _ _ ih =>
+    obtain ⟨_, rfl, tail⟩ := run
+    exact fragmentAppend (fragmentMove s n (by omega) (by omega)) (ih tail)
+  | case7 rest ih =>
     obtain ⟨_, ⟨safe, rfl⟩, tail⟩ := run
     exact fragmentAppend (fragmentOut safe) (ih tail)
-  | case6 rest ih =>
+  | case8 rest ih =>
     obtain ⟨_, ⟨safe, rfl⟩, tail⟩ := run
     exact fragmentAppend (fragmentIn safe) (ih tail)
-  | case7 body rest _ _ ihBody ihRest =>
+  | case9 body rest _ _ ihBody ihRest =>
     obtain ⟨m, loop, tail⟩ := run
     apply fragmentAppend (p := loopCode (intermediateToBytecode body)) _ (ihRest tail)
     change LoopRun (blockRun body) s m at loop
@@ -151,7 +175,7 @@ private theorem emitRun (ops : List Op) {s u} (run : blockRun ops s u) :
     induction loop with
     | exit safe zero => exact fragmentLoopExit _ safe zero
     | enter safe nz step _ ih => exact fragmentLoopEnter _ safe nz (ihBody step) ih
-  | case8 =>
+  | case10 =>
     obtain rfl : s = u := run
     exact fragmentNil s
 
