@@ -91,8 +91,8 @@ def intermediateToBytecode (list : List Op) : BCProgram :=
     all_goals simp only [countOperators]
     all_goals first | (apply Prod.Lex.left; omega) | (apply Prod.Lex.right; omega)
 
-end OptimisedCompiler
 
-open OptimisedCompiler in
 def compile (bf : BFProgram) : BCProgram :=
   intermediateToBytecode (compressIntermediate (brainfuckToIntermediate bf))
+
+end OptimisedCompiler
